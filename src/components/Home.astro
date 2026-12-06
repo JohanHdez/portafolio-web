@@ -1,7 +1,8 @@
 ---
 import {
-  profile, ui, agents, cases, smallProjects, clientWork, experience, education, stack, type Lang,
+  profile, ui, agents, cases, content, clientWork, experience, education, stack, type Lang, type CaseEmbed,
 } from '../data/site';
+import ProjectCards from './ProjectCards.astro';
 
 interface Props {
   lang: Lang;
@@ -20,13 +21,36 @@ const access = (name: string, repo: string) => {
   const body = [r.greeting, '', `${r.want} ${name}.`, `${r.repo}: ${repo}`, '', r.fill, ...r.fields, '', r.thanks].join('\n');
   return { href: mail(subject, body), subject, body };
 };
+// Enlace de la demo en vivo: con el idioma de esta página y la vista con la que abre la app.
+const demoUrl = (e: CaseEmbed) => {
+  const u = new URL(e.url);
+  if (e.langParam) u.searchParams.set(e.langParam, lang);
+  for (const [k, v] of Object.entries(e.params ?? {})) u.searchParams.set(k, v);
+  return u.href;
+};
+const demos = cases.filter((c) => c.embed);
+// Texto con enlaces [texto](url) → piezas de texto y enlaces (los logros de la trayectoria).
+const withLinks = (text: string) =>
+  text.split(/(\[[^\]]+\]\([^)\s]+\))/).filter(Boolean).map((part) => {
+    const m = part.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
+    return m ? { text: m[1], href: m[2] } : { text: part };
+  });
+// Cada cifra del hero va pegada a lo que flota junto al avatar (ver src/scripts/hero-stats.ts):
+// 8+ años → etiqueta </>, 1.5+ con LLMs → diagrama de arquitectura, 7 productos → cubo, 4 apps en 5 meses → panel de código.
+const PINS = [
+  { pin: 'tag', side: 'left' },
+  { pin: 'arch', side: 'below' },
+  { pin: 'cube', side: 'below-left' },
+  { pin: 'code', side: 'below-left' },
+];
 ---
-<header class="nav">
+<header class="nav" id="nav">
   <div class="wrap nav-in">
     <a href={home} class="mark" aria-label={profile.name}>Johan Hernández<span>.</span></a>
     <nav aria-label="Main">
       <a href="#work">{t.nav.work}</a>
-      <a href="#how">{t.nav.how}</a>
+      <a href="#content">{t.nav.content}</a>
+      <a href="#process">{t.nav.how}</a>
       <a href="#experience">{t.nav.experience}</a>
       <a href="#contact">{t.nav.contact}</a>
       <a href={otherHref} class="pill" hreflang={lang === 'es' ? 'en' : 'es'}>{t.langSwitch}</a>
@@ -35,52 +59,276 @@ const access = (name: string, repo: string) => {
 </header>
 
 <main>
-  <!-- HERO -->
-  <section class="hero wrap">
-    <div class="hero-text">
-      <p class="meta mono">
-        <span class="dot" aria-hidden="true"></span>
-        {profile.location} · <time id="clock" data-suffix={t.localTime}>—</time> · {t.hero.status}
-      </p>
-      <p class="hello">{t.hero.hello} <strong>{profile.name}</strong>.</p>
-      <h1>
-        <span>{t.hero.line1}</span>
-        <span>{t.hero.line2}</span>
-        <span><em class="mark-hl">{t.hero.line3}</em></span>
-      </h1>
-      <p class="lead">{t.hero.lead}</p>
-      <div class="actions">
-        <a class="btn ink" href="#work">{t.hero.ctaWork} ↓</a>
-        <a class="btn" href={profile.cv} download>{t.hero.ctaCv}</a>
+  <!-- HERO a pantalla completa, con el header encima, y el avatar 3D que sigue el cursor (src/scripts/avatar3d.ts) -->
+  <section class="hero" id="hero">
+    <div class="hero-card" id="hero-card">
+      <div class="hero-fx" aria-hidden="true"><span class="hero-spot"></span><span class="hero-glow"></span></div>
+      <div class="hero-text">
+        <p class="meta mono">
+          <span class="dot" aria-hidden="true"></span>
+          <span>{profile.location} ·</span>
+          <span><time id="clock" data-suffix={t.localTime}>—</time> ·</span>
+          <span>{t.hero.status}</span>
+        </p>
+        <p class="hello">{t.hero.hello} <strong>{profile.name}</strong>.</p>
+        <h1>
+          <span class="grad">{t.hero.line1}</span>
+          <span class="grad">{t.hero.line2}</span>
+          <span><em>{t.hero.line3}</em></span>
+        </h1>
+        <p class="lead">{t.hero.lead}</p>
+        <div class="actions">
+          <a class="btn paper" href="#work">{t.hero.ctaWork} ↓</a>
+          <a class="btn light" href={profile.cv[lang]} download data-cheer={t.hero.cheerCv}>{t.hero.ctaCv}</a>
+        </div>
+        <!-- En el celular las cifras van aquí, debajo del texto; en escritorio cuelgan del avatar (.hero-stats) -->
+        <ul class="hero-numbers" aria-label={t.hero.statsLabel}>
+          {t.numbers.map((n) => (
+            <li><strong>{n.value}</strong><span>{n.label}</span></li>
+          ))}
+        </ul>
+      </div>
+      <div class="hero-stage" id="avatar-stage" data-hello={t.hero.cheerHello}>
+        <img class="avatar-poster" src="/avatar/avatar-3d.webp" alt={t.hero.avatarAlt} width="1088" height="1248" fetchpriority="high" />
+        <div class="hero-stats">
+          <svg class="hero-stats-lines" aria-hidden="true">{t.numbers.map(() => <g><line /><circle r="3" /></g>)}</svg>
+          <ul aria-label={t.hero.statsLabel}>
+            {t.numbers.map((n, i) => (
+              <li data-pin={PINS[i]?.pin} data-side={PINS[i]?.side}><strong>{n.value}</strong><span>{n.label}</span></li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <a class="now-chip" href={profile.kmaleon} target="_blank" rel="noopener" title={t.hero.nowText}>
+        <span class="now-dot" aria-hidden="true"></span>
+        <span class="mono now-label">{t.hero.nowLabel}</span>
+        <strong>{t.hero.nowTitle}</strong>
+        <span aria-hidden="true">↗</span>
+      </a>
+    </div>
+  </section>
+  <script is:inline>
+    // Antes de pintar: si el hero está debajo del header, el header va transparente encima de él.
+    (function () {
+      var nav = document.getElementById('nav'), hero = document.getElementById('hero');
+      if (nav && hero && hero.getBoundingClientRect().bottom > nav.offsetHeight) nav.classList.add('is-over');
+    })();
+  </script>
+
+
+  <!-- DE TU IDEA A PRODUCTO: historia en 3D que avanza con el scroll (src/scripts/process.ts) -->
+  <section id="process" class="process" aria-labelledby="process-title">
+    <div class="process-pin">
+      <div class="process-canvas" id="process-stage" aria-hidden="true" data-labels={JSON.stringify(t.process.nodes)}></div>
+      <div class="process-copy wrap">
+        <p class="kicker mono">{t.process.kicker}</p>
+        <h2 id="process-title" class="process-title">{t.process.title}</h2>
+        <ol class="process-steps">
+          {t.process.steps.map((s, i) => (
+            <li class={i === 0 ? 'is-active' : undefined}>
+              <span class="mono">{s.n}</span>
+              <div>
+                <h3><small class="mono">{s.t}</small>{s.h}</h3>
+                <p>{s.d}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <div class="process-dots" aria-hidden="true">{t.process.steps.map((_, i) => <i class={i === 0 ? 'is-on' : undefined}></i>)}</div>
+        <p class="process-hint mono" aria-hidden="true">{t.process.hint} ↓</p>
       </div>
     </div>
-
-    <aside class="now" aria-label={t.hero.nowLabel}>
-      <p class="now-label mono">● {t.hero.nowLabel}</p>
-      <h2>{t.hero.nowTitle}</h2>
-      <p>{t.hero.nowText}</p>
-      <a href={profile.kmaleon} target="_blank" rel="noopener" class="now-link">{t.hero.nowLink} ↗</a>
-      <img src="/projects/kmaleon-mobile.webp" alt="" width="390" height="844" class="now-phone" />
-    </aside>
   </section>
 
-  <section class="numbers wrap" aria-label="Datos">
-    {t.numbers.map((n) => (
-      <div>
-        <strong>{n.value}</strong>
-        <span>{n.label}</span>
+  <!-- QUIÉN LO CONSTRUYE: sigue a la historia 3D sin corte, en el verde de su último paso -->
+  <section id="how" class="how" data-oval="exit">
+    <div class="wrap">
+      <p class="kicker mono">{t.how.kicker}</p>
+      <h2 class="section-title">{t.how.title}</h2>
+      <p class="section-lead">{t.how.text}</p>
+
+      <div class="team" aria-hidden="true">
+        <div class="human">
+          <span class="avatar">JH</span>
+          <div><strong>{t.how.me}</strong><small>{t.how.meRole}</small></div>
+        </div>
+        <div class="wire"></div>
+        <ul class="agents">
+          {agents.map((a, i) => <li class="mono"><span>{String(i + 1).padStart(2, '0')}</span>{a[lang]}</li>)}
+          <li class="mono agents-more"><span>+</span>{t.how.more}</li>
+        </ul>
       </div>
-    ))}
+
+      <ol class="steps">
+        {t.how.steps.map((s) => (
+          <li>
+            <span class="mono">{s.n}</span>
+            <h3>{s.t}</h3>
+            <p>{s.d}</p>
+          </li>
+        ))}
+      </ol>
+      <p class="footnote">{t.how.footnote}</p>
+    </div>
   </section>
 
   <!-- CASOS -->
   <section id="work" class="wrap section">
     <p class="kicker mono">{t.work.kicker}</p>
     <h2 class="section-title">{t.work.title}</h2>
+    <ProjectCards lang={lang} />
+  </section>
 
-    {cases.map((c, i) => (
-      <article class={`case${i % 2 ? ' flip' : ''}`} style={`--accent:${c.accent}`} id={c.slug}>
-        <div class="case-media-col">
+  <!-- CONTENIDO: divulgación en redes -->
+  <section id="content" class="content-sec" data-oval="both" aria-labelledby="content-title">
+    <div class="wrap">
+    <p class="kicker mono">{t.content.kicker}</p>
+    <h2 id="content-title" class="section-title">{t.content.title}</h2>
+    <p class="section-lead">{t.content.text}</p>
+    <div class="content-grid">
+      <div class="content-copy">
+        <dl class="content-stats">
+          {content.stats.map((s) => (
+            <div><dt>{s.value[lang]}</dt><dd>{s.label[lang]}</dd></div>
+          ))}
+        </dl>
+        <ol class="content-steps">
+          {t.content.steps.map((s, i) => (
+            <li><span class="mono">{String(i + 1).padStart(2, '0')}</span><p><strong>{s.t}</strong> {s.d}</p></li>
+          ))}
+        </ol>
+        <div class="links">
+          <a class="btn accent" href={content.youtube} target="_blank" rel="noopener">▶ {t.content.youtube} ↗</a>
+          <a class="btn light" href={content.instagram} target="_blank" rel="noopener">{t.content.instagram} ↗</a>
+        </div>
+        <p class="note mono content-note">{t.content.note}</p>
+      </div>
+      <ul class="reels" id="reels">
+        {content.videos.map((v) => (
+          <li>
+            <a href={v.href} target="_blank" rel="noopener">
+              <img src={v.src} alt={v.alt[lang]} loading="lazy" width="540" height="960" />
+              <span class="reel-cap">
+                <span class="reel-tag mono">{v.tag[lang]}</span>
+                <strong>{v.title[lang]}</strong>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <!-- En el celular los videos pasan solos (src/scripts/reels.ts); estas rayas marcan cuál se ve -->
+      <div class="reel-dots" id="reel-dots">
+        {content.videos.map((v, i) => (
+          <button type="button" aria-label={v.title[lang]} aria-current={i === 0 ? 'true' : undefined}><i></i></button>
+        ))}
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <!-- CLIENTES -->
+  <section class="wrap section">
+    <p class="kicker mono">{t.clients.kicker}</p>
+    <h2 class="section-title">{t.clients.title}</h2>
+    <div class="clients">
+      {clientWork.map((c) => (
+        <article>
+          <p class="mono client-name">{c.name}</p>
+          <h3>{c.title[lang]}</h3>
+          <p>{c.text[lang]}</p>
+          <p class="result">{c.result[lang]}</p>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <!-- TRAYECTORIA -->
+  <section id="experience" class="wrap section">
+    <p class="kicker mono">{t.experience.kicker}</p>
+    <h2 class="section-title">{t.experience.title}</h2>
+    <ol class="timeline">
+      {experience.map((e) => (
+        <li>
+          <span class="when mono">{e.period[lang]}</span>
+          <div>
+            <h3>{e.role[lang]} <span class="org">— {e.org[lang]}</span></h3>
+            {e.text && <p>{e.text[lang]}</p>}
+            {e.points && (
+              <ul class="points">
+                {e.points[lang].map((pt) => (
+                  <li>{withLinks(pt).map((p) => (p.href ? <a href={p.href} target="_blank" rel="noopener">{p.text} ↗</a> : p.text))}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
+
+    <div class="bottom-grid">
+      <div>
+        <h3 class="mono sub">{t.experience.education}</h3>
+        <ul class="plain">{education.map((e) => <li>{e[lang]}</li>)}</ul>
+      </div>
+      <div class="stack">
+        {stack.map((g) => (
+          <div>
+            <h3 class="mono sub">{g.group[lang]}</h3>
+            <ul class="chips mono">{g.items.map((i) => <li>{i}</li>)}</ul>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTACTO -->
+  <section id="contact" class="contact" data-oval="enter">
+    <div class="wrap">
+      <p class="kicker mono">{t.contact.kicker}</p>
+      <h2>{t.contact.title}</h2>
+      <p class="lead">{t.contact.text}</p>
+      <a class="big-mail" href={`mailto:${profile.email}`} data-contact data-subject={t.contact.subject}>{profile.email}</a>
+      <div class="actions">
+        <a class="btn light" href={profile.linkedin} target="_blank" rel="noopener">LinkedIn ↗</a>
+        <a class="btn light" href={profile.github} target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="btn light" href={profile.cv[lang]} download>{t.hero.ctaCv} ↓</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="contact-dialog" class="contact-dialog" data-email={profile.email}>
+  <form method="dialog">
+    <p class="kicker mono">{t.dialog.kicker}</p>
+    <h2 id="cd-subject">{t.contact.subject}</h2>
+    <p class="cd-text">{t.dialog.text}</p>
+    <div class="cd-actions">
+      <a class="btn ink" id="cd-gmail" target="_blank" rel="noopener">{t.dialog.gmail} ↗</a>
+      <a class="btn" id="cd-mailto">{t.dialog.app}</a>
+      <button type="button" class="btn" id="cd-copy" data-done={t.dialog.copied}>{t.dialog.copy}</button>
+    </div>
+    <p class="cd-mail mono">{profile.email}</p>
+    <button class="cd-close" aria-label={t.dialog.close}>×</button>
+  </form>
+</dialog>
+
+<!-- Ficha de cada caso. Se abre con cualquier enlace #<slug> (la tarjeta, "Ver caso", "Siguiente caso")
+     y con la dirección /#<slug>; Atrás la cierra. -->
+{cases.map((c, i) => {
+  const next = cases[(i + 1) % cases.length];
+  return (
+  <dialog class="case-sheet" id={`case-${c.slug}`} data-slug={c.slug} aria-labelledby={`case-${c.slug}-title`} style={`--accent:${c.accent}`}>
+    <div class="sheet">
+      <div class="sheet-bar">
+        <p class="case-head mono">
+          <span class="num">{String(i + 1).padStart(2, '0')}</span>
+          <span>{c.name}</span>
+          <span class="year">{c.year}</span>
+        </p>
+        <button type="button" class="sheet-close" aria-label={t.embed.close}>×</button>
+      </div>
+      <article class="case">
+<div class="case-media-col">
         <div class="case-media">
           {c.shots.map((s) =>
             s.kind === 'phone' ? (
@@ -112,13 +360,8 @@ const access = (name: string, repo: string) => {
         </div>
 
         <div class="case-body">
-          <p class="case-head mono">
-            <span class="num">{String(i + 1).padStart(2, '0')}</span>
-            <span>{c.name}</span>
-            <span class="year">{c.year}</span>
-          </p>
           {c.badge && <p class="badge mono">{c.badge[lang]}</p>}
-          <h3>{c.title[lang]}</h3>
+          <h2 class="case-title" id={`case-${c.slug}-title`}>{c.title[lang]}</h2>
           <p class="summary">{c.summary[lang]}</p>
 
           <p class="label mono">{t.work.role}: <span>{c.role[lang]}</span></p>
@@ -135,8 +378,11 @@ const access = (name: string, repo: string) => {
           <ul class="chips mono">{c.stack.map((s) => <li>{s}</li>)}</ul>
 
           <div class="links">
+            {c.embed && (
+              <a id={`demo-${c.slug}`} class="btn sm accent" href={demoUrl(c.embed)} target="_blank" rel="noopener" data-embed={demoUrl(c.embed)} data-embed-title={c.name} data-embed-slug={c.slug}>▶ {c.embed.cta?.[lang] ?? t.work.demo}</a>
+            )}
             {c.links.map((l) => (
-              <a class={`btn sm${l.label !== 'code' ? ' accent' : ''}`} href={l.href} target="_blank" rel="noopener">{linkText[l.label]}</a>
+              <a class={`btn sm${l.label !== 'code' && !c.embed ? ' accent' : ''}`} href={l.href} target="_blank" rel="noopener">{linkText[l.label]}</a>
             ))}
             {c.requestAccess?.map((r) => {
               const a = access(r.name, r.repo);
@@ -145,145 +391,55 @@ const access = (name: string, repo: string) => {
             {c.privateCode && <span class="note mono">🔒 {t.work.privateCode}</span>}
           </div>
         </div>
+
       </article>
-    ))}
-  </section>
-
-  <!-- TAMBIÉN CONSTRUÍ -->
-  <section class="wrap section">
-    <h2 class="section-title small">{t.more.title}</h2>
-    <div class="small-grid">
-      {smallProjects.map((p) => (
-        <article class="small">
-          <a href={p.image} target="_blank" rel="noopener" class="small-img">
-            <img src={p.image} alt={p.imageAlt[lang]} loading="lazy" width="1280" height="720" />
+      {c.companion && (
+        <section class="companion">
+          <a class="companion-img" href={c.companion.links[0]?.href ?? c.companion.image} target="_blank" rel="noopener">
+            <img src={c.companion.image} alt={c.companion.imageAlt[lang]} loading="lazy" width="1280" height="720" />
           </a>
-          <h3>{p.name}</h3>
-          <p>{p.text[lang]}</p>
-          <ul class="chips mono">{p.tags.map((tag) => <li>{tag}</li>)}</ul>
-          <div class="links">
-            {p.play && <a class="btn sm accent" href={p.play} target="_blank" rel="noopener">▶ {t.more.play}</a>}
-            {p.site && <a class="btn sm accent" href={p.site} target="_blank" rel="noopener">{t.more.visit} ↗</a>}
-            {p.apk && <a class={`btn sm${p.play ? '' : ' accent'}`} href={p.apk} target="_blank" rel="noopener">{t.more.apk} ↓</a>}
-            {p.privateRepo && (() => {
-              const a = access(p.name, p.privateRepo);
-              return <a class="btn sm" href={a.href} data-contact data-subject={a.subject} data-body={a.body}>🔒 {t.more.requestCode}</a>;
-            })()}
-            {p.repo && <a class="btn sm" href={p.repo} target="_blank" rel="noopener">{t.more.code} ↗</a>}
-          </div>
-        </article>
-      ))}
-    </div>
-  </section>
-
-  <!-- CÓMO TRABAJO -->
-  <section id="how" class="how">
-    <div class="wrap">
-      <p class="kicker mono">{t.how.kicker}</p>
-      <h2 class="section-title">{t.how.title}</h2>
-      <p class="section-lead">{t.how.text}</p>
-
-      <div class="team" aria-hidden="true">
-        <div class="human">
-          <span class="avatar">JH</span>
-          <div><strong>{t.how.me}</strong><small>{t.how.meRole}</small></div>
-        </div>
-        <div class="wire"></div>
-        <ul class="agents">
-          {agents.map((a, i) => <li class="mono"><span>{String(i + 1).padStart(2, '0')}</span>{a[lang]}</li>)}
-        </ul>
-      </div>
-
-      <ol class="steps">
-        {t.how.steps.map((s) => (
-          <li>
-            <span class="mono">{s.n}</span>
-            <h3>{s.t}</h3>
-            <p>{s.d}</p>
-          </li>
-        ))}
-      </ol>
-      <p class="footnote">{t.how.footnote}</p>
-    </div>
-  </section>
-
-  <!-- CLIENTES -->
-  <section class="wrap section">
-    <p class="kicker mono">{t.clients.kicker}</p>
-    <h2 class="section-title">{t.clients.title}</h2>
-    <div class="clients">
-      {clientWork.map((c) => (
-        <article>
-          <p class="mono client-name">{c.name}</p>
-          <h3>{c.title[lang]}</h3>
-          <p>{c.text[lang]}</p>
-          <p class="result">{c.result[lang]}</p>
-        </article>
-      ))}
-    </div>
-  </section>
-
-  <!-- TRAYECTORIA -->
-  <section id="experience" class="wrap section">
-    <p class="kicker mono">{t.experience.kicker}</p>
-    <h2 class="section-title">{t.experience.title}</h2>
-    <ol class="timeline">
-      {experience.map((e) => (
-        <li>
-          <span class="when mono">{e.period[lang]}</span>
           <div>
-            <h3>{e.role[lang]} <span class="org">— {e.org[lang]}</span></h3>
-            <p>{e.text[lang]}</p>
+            <p class="label mono">{c.companion.label[lang]}</p>
+            <h3>{c.companion.name}</h3>
+            <p>{c.companion.text[lang]}</p>
+            <ul class="chips mono">{c.companion.tags.map((tag) => <li>{tag}</li>)}</ul>
+            <div class="links">
+              {c.companion.links.map((l, k) => (
+                <a class={`btn sm${k === 0 ? ' accent' : ''}`} href={l.href} target="_blank" rel="noopener">{linkText[l.label]}</a>
+              ))}
+              {c.companion.requestAccess && (() => {
+                const a = access(c.companion.requestAccess.name, c.companion.requestAccess.repo);
+                return <a class="btn sm" href={a.href} data-contact data-subject={a.subject} data-body={a.body}>🔒 {t.more.requestCode}</a>;
+              })()}
+            </div>
           </div>
-        </li>
-      ))}
-    </ol>
-
-    <div class="bottom-grid">
-      <div>
-        <h3 class="mono sub">{t.experience.education}</h3>
-        <ul class="plain">{education.map((e) => <li>{e[lang]}</li>)}</ul>
-      </div>
-      <div class="stack">
-        {stack.map((g) => (
-          <div>
-            <h3 class="mono sub">{g.group[lang]}</h3>
-            <ul class="chips mono">{g.items.map((i) => <li>{i}</li>)}</ul>
-          </div>
-        ))}
-      </div>
+        </section>
+      )}
+      <a class="sheet-next" href={`#${next.slug}`}>
+        <span class="mono">{t.work.next}</span>
+        <strong>{next.name} →</strong>
+      </a>
     </div>
-  </section>
+  </dialog>
+  );
+})}
 
-  <!-- CONTACTO -->
-  <section id="contact" class="contact">
-    <div class="wrap">
-      <p class="kicker mono">{t.contact.kicker}</p>
-      <h2>{t.contact.title}</h2>
-      <p class="lead">{t.contact.text}</p>
-      <a class="big-mail" href={`mailto:${profile.email}`} data-contact data-subject={t.contact.subject}>{profile.email}</a>
-      <div class="actions">
-        <a class="btn light" href={profile.linkedin} target="_blank" rel="noopener">LinkedIn ↗</a>
-        <a class="btn light" href={profile.github} target="_blank" rel="noopener">GitHub ↗</a>
-        <a class="btn light" href={profile.cv} download>{t.hero.ctaCv} ↓</a>
-      </div>
+<!-- Demo en vivo de un proyecto (iframe). Se crea al abrir y se quita al cerrar, así la música se detiene. -->
+<dialog id="embed-dialog" class="embed-dialog" aria-labelledby="embed-title">
+  <div class="embed-bar">
+    <span class="embed-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    <strong id="embed-title">—</strong>
+    <span class="embed-note">{t.embed.note}</span>
+    <a id="embed-open" class="embed-open" target="_blank" rel="noopener">{t.embed.open} ↗</a>
+    <button type="button" class="embed-close" aria-label={t.embed.close}>×</button>
+  </div>
+  {demos.map((c) => c.embed?.guide && (
+    <div class="embed-guide" data-for={c.slug} hidden>
+      <span class="embed-tag mono"><i aria-hidden="true"></i>{c.embed.guide.tag[lang]}</span>
+      <ol>{c.embed.guide.steps[lang].map((s) => <li>{s}</li>)}</ol>
     </div>
-  </section>
-</main>
-
-<dialog id="contact-dialog" class="contact-dialog" data-email={profile.email}>
-  <form method="dialog">
-    <p class="kicker mono">{t.dialog.kicker}</p>
-    <h2 id="cd-subject">{t.contact.subject}</h2>
-    <p class="cd-text">{t.dialog.text}</p>
-    <div class="cd-actions">
-      <a class="btn ink" id="cd-gmail" target="_blank" rel="noopener">{t.dialog.gmail} ↗</a>
-      <a class="btn" id="cd-mailto">{t.dialog.app}</a>
-      <button type="button" class="btn" id="cd-copy" data-done={t.dialog.copied}>{t.dialog.copy}</button>
-    </div>
-    <p class="cd-mail mono">{profile.email}</p>
-    <button class="cd-close" aria-label={t.dialog.close}>×</button>
-  </form>
+  ))}
+  <div class="embed-body"><p class="embed-loading mono">{t.embed.loading}</p></div>
 </dialog>
 
 <footer class="wrap footer mono">
@@ -292,6 +448,152 @@ const access = (name: string, repo: string) => {
 </footer>
 
 <script>
+  import { initScrollFx } from '../scripts/scroll-fx';
+  import { initProcess } from '../scripts/process';
+  import { initHeroStats } from '../scripts/hero-stats';
+  import { initReels } from '../scripts/reels';
+  initProcess(); // antes que los óvalos: cambia el alto de su sección
+  initScrollFx();
+  initReels(document.getElementById('reels'), document.getElementById('reel-dots'));
+
+  // Avatar 3D: Three.js se descarga aparte, cuando el navegador está libre, para no frenar la carga.
+  const stage = document.getElementById('avatar-stage');
+  const stats = stage ? initHeroStats(stage) : null;
+  if (stage) {
+    const start = () =>
+      import('../scripts/avatar3d')
+        .then(({ mountAvatar }) =>
+          mountAvatar(stage, {
+            onReady: () => stage.classList.add('is-live'),
+            onAnchors: (points) => stats?.update(points),
+          }),
+        )
+        .catch(() => stats?.fail());
+    if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 1500 });
+    else setTimeout(start, 300);
+    // Se pone feliz al descargar el CV (y si lo tocas).
+    const cheer = (text?: string) => stage.dispatchEvent(new CustomEvent('avatar:cheer', { detail: { text } }));
+    document.querySelectorAll<HTMLElement>('[data-cheer]').forEach((el) => {
+      el.addEventListener('click', () => cheer(el.dataset.cheer));
+    });
+    stage.addEventListener('click', () => cheer(stage.dataset.hello));
+  }
+
+  // Header: transparente arriba del todo, sobre el hero; al bajar, oscuro y difuminado (toda la página es oscura).
+  const nav = document.getElementById('nav');
+  const hero = document.getElementById('hero');
+  if (nav && hero) {
+    let queued = false;
+    nav.classList.add('is-over');
+    const update = () => {
+      queued = false;
+      nav.classList.toggle('is-scrolled', scrollY > 8);
+    };
+    const queue = () => {
+      if (!queued) {
+        queued = true;
+        requestAnimationFrame(update);
+      }
+    };
+    addEventListener('scroll', queue, { passive: true });
+    addEventListener('resize', queue);
+    update();
+  }
+  // Luz del hero que sigue el cursor.
+  const heroCard = document.getElementById('hero-card');
+  if (heroCard && matchMedia('(hover: hover)').matches) {
+    heroCard.addEventListener('pointermove', (e) => {
+      const r = heroCard.getBoundingClientRect();
+      heroCard.style.setProperty('--mx', `${e.clientX - r.left}px`);
+      heroCard.style.setProperty('--my', `${e.clientY - r.top}px`);
+    });
+  }
+
+  // Demo en vivo: los botones [data-embed] y los enlaces #demo-<slug> de las tarjetas abren la app en el diálogo.
+  const embed = document.getElementById('embed-dialog') as HTMLDialogElement | null;
+  if (embed && typeof embed.showModal === 'function') {
+    const body = embed.querySelector<HTMLElement>('.embed-body')!;
+    const titleEl = embed.querySelector<HTMLElement>('#embed-title')!;
+    const openEl = embed.querySelector<HTMLAnchorElement>('#embed-open')!;
+    let frame: HTMLIFrameElement | null = null;
+    const openDemo = (url: string, title: string, slug: string) => {
+      titleEl.textContent = title;
+      embed.querySelectorAll<HTMLElement>('.embed-guide').forEach((g) => (g.hidden = g.dataset.for !== slug));
+      openEl.href = url;
+      frame?.remove();
+      frame = document.createElement('iframe');
+      frame.src = url;
+      frame.title = title;
+      frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write; web-share';
+      frame.allowFullscreen = true;
+      frame.addEventListener('load', () => body.classList.add('is-loaded'), { once: true });
+      body.classList.remove('is-loaded');
+      body.appendChild(frame);
+      embed.showModal();
+    };
+    document.addEventListener('click', (e) => {
+      const el = (e.target as Element | null)?.closest<HTMLAnchorElement>('a[data-embed], a[href^="#demo-"]');
+      if (!el) return;
+      const source = el.dataset.embed
+        ? el
+        : document.querySelector<HTMLElement>(`[data-embed-slug="${el.getAttribute('href')!.slice(6)}"]`);
+      if (!source?.dataset.embed) return;
+      e.preventDefault();
+      openDemo(source.dataset.embed, source.dataset.embedTitle ?? '', source.dataset.embedSlug ?? '');
+    });
+    embed.querySelector('.embed-close')!.addEventListener('click', () => embed.close());
+    embed.addEventListener('click', (e) => { if (e.target === embed) embed.close(); });
+    embed.addEventListener('close', () => {
+      frame?.remove(); // detiene la música
+      frame = null;
+    });
+  }
+
+  // Fichas de los casos: un enlace #<slug> abre la suya. Abrir agrega una entrada al historial
+  // (Atrás la cierra); pasar de una ficha a otra la reemplaza; cerrar con × o Esc la quita.
+  const sheets = new Map(
+    [...document.querySelectorAll<HTMLDialogElement>('dialog.case-sheet')].map((d) => [d.dataset.slug ?? '', d]),
+  );
+  if (sheets.size && typeof HTMLDialogElement !== 'undefined' && 'showModal' in HTMLDialogElement.prototype) {
+    const current = () => [...sheets.values()].find((d) => d.open);
+    const openSheet = (slug: string, record: boolean) => {
+      const d = sheets.get(slug);
+      if (!d) return;
+      const was = current();
+      if (record && location.hash !== `#${slug}`) {
+        if (was) history.replaceState({ sheet: slug }, '', `#${slug}`);
+        else history.pushState({ sheet: slug }, '', `#${slug}`);
+      }
+      if (was && was !== d) was.close();
+      if (!d.open) d.showModal();
+      d.scrollTop = 0;
+    };
+    document.addEventListener('click', (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      const a = (e.target as Element | null)?.closest<HTMLAnchorElement>('a[href^="#"]');
+      const slug = a?.getAttribute('href')?.slice(1) ?? '';
+      if (!sheets.has(slug)) return;
+      e.preventDefault();
+      openSheet(slug, true);
+    });
+    addEventListener('popstate', () => {
+      const slug = location.hash.slice(1);
+      if (sheets.has(slug)) openSheet(slug, false);
+      else current()?.close();
+    });
+    sheets.forEach((d) => {
+      d.querySelector('.sheet-close')?.addEventListener('click', () => d.close());
+      d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+      d.addEventListener('close', () => {
+        if (location.hash !== `#${d.dataset.slug}`) return; // se cerró al pasar a otra ficha o con Atrás
+        if (history.state?.sheet) history.back();
+        else history.replaceState(null, '', location.pathname + location.search);
+      });
+    });
+    const first = location.hash.slice(1);
+    if (sheets.has(first)) openSheet(first, false);
+  }
+
   const el = document.getElementById('clock');
   if (el) {
     const lang = document.documentElement.lang === 'en' ? 'en-US' : 'es-CO';

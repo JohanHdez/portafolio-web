@@ -1,0 +1,60 @@
+---
+// Cuadrícula de proyectos: una ReadingMorphCard (React) por caso.
+// En reposo cada tarjeta es oscura, con la portada a sangre; al pasar el cursor (o tocarla, o con Tab)
+// se vuelve clara: la portada pasa a ser un carrusel con todas las capturas del caso.
+// El caso completo no está en la página: "Ver el caso completo" (o un clic en la tarjeta) abre su ficha,
+// un diálogo que vive en Home.astro y se abre con el enlace #<slug>.
+import ReadingMorphCard from '@/components/ui/reading-morph-card';
+import { cases, ui, type Lang, type CaseStudy } from '../data/site';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = ui[lang];
+
+const scenesOf = (c: CaseStudy) => {
+  const extra = c.companion ? [{ src: c.companion.image, alt: c.companion.imageAlt }] : [];
+  const all = [...c.shots, ...(c.gallery ?? []), ...extra];
+  const altOf = (src: string) => all.find((s) => s.src === src)?.alt[lang] ?? c.name;
+  const list = c.card.scenes ?? all.map((s) => ({ src: s.src, position: undefined }));
+  return list.map((s) => ({ src: s.src, alt: altOf(s.src), position: s.position }));
+};
+
+const ctaOf = (c: CaseStudy) => {
+  // 'demo' abre la app en vivo: el diálogo de Home.astro intercepta los enlaces #demo-<slug>.
+  if (c.card.cta === 'demo' && c.embed)
+    return { href: `#demo-${c.slug}`, target: undefined, label: `▶ ${c.embed.cta?.[lang] ?? t.cards.cta.demo}` };
+  if (c.card.cta === 'case' || c.card.cta === 'demo') return { href: `#${c.slug}`, target: undefined, label: t.cards.cta.case };
+  const link = c.links.find((l) => l.label === c.card.cta);
+  return link
+    ? { href: link.href, target: '_blank', label: `${t.cards.cta[c.card.cta]} ↗` }
+    : { href: `#${c.slug}`, target: undefined, label: t.cards.cta.case };
+};
+---
+<div class="project-cards">
+  {cases.map((c) => {
+    const cta = ctaOf(c);
+    return (
+      <ReadingMorphCard
+        client:visible={{ rootMargin: '600px' }}
+        title={c.name}
+        author={c.badge ? c.badge[lang] : c.year}
+        synopsis={c.title[lang]}
+        stats={c.card.stats.map((s) => ({ value: s.value, label: s.label[lang] }))}
+        scenes={scenesOf(c)}
+        resumeLabel={cta.label}
+        href={cta.href}
+        target={cta.target}
+        moreHref={`#${c.slug}`}
+        moreLabel={t.work.more}
+        labels={{ card: t.cards.label, previous: t.cards.previous, next: t.cards.next, showScene: t.cards.showScene }}
+        width="100%"
+        height="var(--card-h)"
+        fontHref={null}
+        className={c.card.dim ? 'project-card dim' : 'project-card'}
+      />
+    );
+  })}
+</div>
+<p class="cards-hint mono">{t.work.hint}</p>
