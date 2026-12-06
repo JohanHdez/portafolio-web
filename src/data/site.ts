@@ -38,7 +38,7 @@ export const ui = {
     },
     numbers: [
       { value: '8+', label: 'años de ingeniería de software' },
-      { value: '1.5+', label: 'años con LLMs en producción' },
+      { value: '2', label: 'años con LLMs en producción' },
       { value: '7', label: 'productos publicados que puedes abrir' },
       { value: '4', label: 'apps de salud entregadas en 5 meses' },
     ],
@@ -178,7 +178,7 @@ export const ui = {
     },
     numbers: [
       { value: '8+', label: 'years of software engineering' },
-      { value: '1.5+', label: 'years shipping LLMs to production' },
+      { value: '2', label: 'years shipping LLMs to production' },
       { value: '7', label: 'shipped products you can open' },
       { value: '4', label: 'health apps delivered in 5 months' },
     ],
